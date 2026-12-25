@@ -1,11 +1,7 @@
 
 name: Build PLAYORA APK
 
-on:
-  workflow_dispatch:
-  push:
-    paths:
-      - 'PLAYORA_Android_Project_v0.2.zip'
+on: [push, workflow_dispatch]
 
 jobs:
   build:
@@ -21,16 +17,16 @@ jobs:
           distribution: temurin
           java-version: '17'
 
+      - name: Set up Android SDK
+        uses: android-actions/setup-android@v3
+
       - name: Install Gradle
         uses: gradle/actions/setup-gradle@v4
         with:
           gradle-version: '8.9'
 
-      - name: Set up Android SDK
-        uses: android-actions/setup-android@v3
-
       - name: Extract project
-        run: unzip PLAYORA_Android_Project_v0.2.zip
+        run: unzip -o PLAYORA_Android_Project_v0.2.zip
 
       - name: Build APK
         working-directory: PLAYORA_Android_Project
