@@ -1,7 +1,11 @@
 
 name: Build PLAYORA APK
 
-on: [push, workflow_dispatch]
+on:
+  push:
+    branches:
+      - main
+  workflow_dispatch:
 
 jobs:
   build:
@@ -17,24 +21,19 @@ jobs:
           distribution: temurin
           java-version: '17'
 
-          - name: Set up Android SDK
-        run: |
-          SDKMANAGER=$(find "$ANDROID_HOME/cmdline-tools" -name sdkmanager -type f | head -n 1)
-          echo "$(dirname "$SDKMANAGER")" >> "$GITHUB_PATH"
-          yes | "$SDKMANAGER" --licenses || true
-          "$SDKMANAGER" "platform-tools" "platforms;android-35" "build-tools;35.0.0"
+      - name: Set up Android SDK
+        uses: android-actions/setup-android@v3
 
-      - name: Install Gradle
+      - name: Set up Gradle
         uses: gradle/actions/setup-gradle@v4
-        with:
-          gradle-version: '8.9'
 
       - name: Extract project
-        run: unzip -o PLAYORA_Android_Project_v0.2.zip
+        run: unzip -o PLAYORA_Android_Project_v0.2.zip -d .
 
       - name: Build APK
-        working-directory: PLAYORA_Android_Project
-        run: gradle assembleDebug
+        run: |
+          cd PLAYORA_Android_Project
+          gradle assembleDebug
 
       - name: Upload APK
         uses: actions/upload-artifact@v4
