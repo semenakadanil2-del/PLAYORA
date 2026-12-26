@@ -4,8 +4,9 @@ name: Build PLAYORA APK
 on:
   workflow_dispatch:
   push:
+    branches: [ main ]
     paths:
-      - '*.zip'
+      - 'PLAYORA_v0.9.4_Head_Rotation_Hair_Color.zip'
       - '.github/workflows/build-apk.yml'
 
 jobs:
@@ -13,28 +14,43 @@ jobs:
     runs-on: ubuntu-latest
 
     steps:
-      - name: Download repository
+      - name: Checkout repository
         uses: actions/checkout@v4
 
-      - name: Set up Java
+      - name: Set up Java 17
         uses: actions/setup-java@v4
         with:
           distribution: temurin
           java-version: '17'
 
-      - name: Install Gradle
+      - name: Set up Gradle
         uses: gradle/actions/setup-gradle@v4
+        with:
+          gradle-version: '8.9'
 
-      - name: Unpack PLAYORA 0.8.0
+      - name: Install Android SDK
+        env:
+          ANDROID_HOME: /usr/local/lib/android/sdk
         run: |
-          unzip -o PLAYORA_v0.8.0_ALL_IN_ONE_Playocoin.zip -d extracted
+          echo "ANDROID_HOME=$ANDROID_HOME" >> "$GITHUB_ENV"
+          yes | "$ANDROID_HOME/cmdline-tools/latest/bin/sdkmanager" --licenses || true
+          "$ANDROID_HOME/cmdline-tools/latest/bin/sdkmanager" \
+            "platform-tools" \
+            "platforms;android-35" \
+            "build-tools;35.0.0"
+
+      - name: Unpack PLAYORA 0.9.4
+        run: |
+          unzip -o PLAYORA_v0.9.4_Head_Rotation_Hair_Color.zip -d extracted
+          test -f extracted/PLAYORA_Android_Project/app/build.gradle
 
       - name: Build APK
         working-directory: extracted/PLAYORA_Android_Project
-        run: gradle assembleDebug
+        run: gradle --no-daemon assembleDebug
 
       - name: Upload APK
         uses: actions/upload-artifact@v4
         with:
-          name: PLAYORA-APK
-          path: extracted/PLAYORA_Android_Project/app/build/outputs/apk/debug/*.apk
+          name: PLAYORA-0.9.4-APK
+          path: extracted/PLAYORA_Android_Project/app/build/outputs/apk/debug/app-debug.apk
+          if-no-files-found: error
