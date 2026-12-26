@@ -8,14 +8,25 @@ jobs:
     runs-on: ubuntu-latest
 
     steps:
-      - name: Download repository
+      - name: Checkout
         uses: actions/checkout@v4
 
-      - name: Unpack ZIP
+      - name: Find ZIP
         run: |
-          unzip -o "PLAYORA_v1.10.0_BETA_Poses_Accessories_MiniGame(1).zip" -d PLAYORA
+          echo "Ищем архив..."
+          find . -type f -iname "*.zip"
 
-      - name: Save unpacked files
+      - name: Extract ZIP
+        run: |
+          ZIP=$(find . -maxdepth 3 -type f -iname "*.zip" | head -n 1)
+          if [ -z "$ZIP" ]; then
+            echo "ZIP архив не найден!"
+            exit 1
+          fi
+          mkdir -p PLAYORA
+          unzip -o "$ZIP" -d PLAYORA
+
+      - name: Upload files
         uses: actions/upload-artifact@v4
         with:
           name: PLAYORA-Unpacked
