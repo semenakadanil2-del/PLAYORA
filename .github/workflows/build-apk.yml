@@ -1,4 +1,4 @@
 - name: Распаковать ZIP PLAYORA
   run: |
-    mkdir -p PLAYORA
-    unzip -o PLAYORA_v1.10.0_BETA_Poses_Accessories_MiniGame.zip -d PLAYORA
+    mkdir -p extracted
+    unzip -o PLAYORA_v1.10.0_BETA_Poses_Accessories_MiniGame.zip -d extracted
