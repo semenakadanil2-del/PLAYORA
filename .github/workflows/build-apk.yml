@@ -1,84 +1,40 @@
+
 name: Build PLAYORA APK
 
 on:
-  push:
-    branches:
-      - main
   workflow_dispatch:
-
-permissions:
-  contents: read
+  push:
+    paths:
+      - '*.zip'
+      - '.github/workflows/build-apk.yml'
 
 jobs:
   build:
     runs-on: ubuntu-latest
 
     steps:
-      - name: Checkout repository
+      - name: Download repository
         uses: actions/checkout@v4
 
-      - name: Find PLAYORA ZIP
-        id: archive
-        shell: bash
-        run: |
-          ZIP_FILE="$(find . -type f -iname '*MERGED*.zip' \
-            -not -path './.git/*' -print -quit)"
-
-          if [ -z "$ZIP_FILE" ]; then
-            echo "PLAYORA ZIP not found!"
-            find . -type f -iname '*.zip'
-            exit 1
-          fi
-
-          echo "Found: $ZIP_FILE"
-          echo "zip_file=$ZIP_FILE" >> "$GITHUB_OUTPUT"
-
-      - name: Extract PLAYORA project
-        shell: bash
-        run: |
-          mkdir -p "$RUNNER_TEMP/playora-project"
-
-          unzip -q "${{ steps.archive.outputs.zip_file }}" \
-            -d "$RUNNER_TEMP/playora-project"
-
-          SETTINGS_FILE="$(find "$RUNNER_TEMP/playora-project" \
-            -type f -name settings.gradle -print -quit)"
-
-          if [ -z "$SETTINGS_FILE" ]; then
-            echo "settings.gradle not found!"
-            exit 1
-          fi
-
-          PROJECT_DIR="$(dirname "$SETTINGS_FILE")"
-          rsync -a --exclude='.github/' "$PROJECT_DIR"/ ./
-
-      - name: Set up Java 17
+      - name: Set up Java
         uses: actions/setup-java@v4
         with:
           distribution: temurin
           java-version: '17'
 
-      - name: Set up Android SDK
-        uses: android-actions/setup-android@v4
-        with:
-          packages: platform-tools
-
-      - name: Install Android SDK packages
-        run: |
-          sdkmanager "platforms;android-35" \
-            "build-tools;35.0.0"
-
-      - name: Set up Gradle
+      - name: Install Gradle
         uses: gradle/actions/setup-gradle@v4
-        with:
-          gradle-version: '8.9'
 
-      - name: Build PLAYORA APK
-        run: gradle --no-daemon assembleDebug
+      - name: Unpack PLAYORA 0.8.0
+        run: |
+          unzip -o PLAYORA_v0.8.0_ALL_IN_ONE_Playocoin.zip -d extracted
 
-      - name: Upload PLAYORA APK
+      - name: Build APK
+        working-directory: extracted/PLAYORA_Android_Project
+        run: gradle assembleDebug
+
+      - name: Upload APK
         uses: actions/upload-artifact@v4
         with:
           name: PLAYORA-APK
-          path: app/build/outputs/apk/debug/app-debug.apk
-          if-no-files-found: error
+          path: extracted/PLAYORA_Android_Project/app/build/outputs/apk/debug/*.apk
