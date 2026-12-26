@@ -1,3 +1,4 @@
+
 name: Build PLAYORA APK
 
 on:
@@ -19,26 +20,37 @@ jobs:
 
       - name: Find PLAYORA ZIP
         id: archive
+        shell: bash
         run: |
-          ZIP_FILE="$(find . -maxdepth 1 -type f -name '*MERGED*READY*.zip' -print -quit)"
+          ZIP_FILE="$(find . -type f -iname '*MERGED*.zip' -not -path './.git/*' -print -quit)"
+
           if [ -z "$ZIP_FILE" ]; then
             echo "PLAYORA merged ZIP not found!"
+            echo "ZIP files in repository:"
+            find . -type f -iname '*.zip'
             exit 1
           fi
+
+          echo "Found archive: $ZIP_FILE"
           echo "zip_file=$ZIP_FILE" >> "$GITHUB_OUTPUT"
-          echo "Found: $ZIP_FILE"
 
       - name: Extract PLAYORA project
+        shell: bash
         run: |
           mkdir -p "$RUNNER_TEMP/playora-project"
-          unzip -q "${{ steps.archive.outputs.zip_file }}" -d "$RUNNER_TEMP/playora-project"
 
-          PROJECT_DIR="$(dirname "$(find "$RUNNER_TEMP/playora-project" -name settings.gradle -print -quit)")"
+          unzip -q "${{ steps.archive.outputs.zip_file }}" \
+            -d "$RUNNER_TEMP/playora-project"
 
-          if [ ! -f "$PROJECT_DIR/settings.gradle" ]; then
-            echo "Android project not found!"
+          SETTINGS_FILE="$(find "$RUNNER_TEMP/playora-project" \
+            -type f -name settings.gradle -print -quit)"
+
+          if [ -z "$SETTINGS_FILE" ]; then
+            echo "Android settings.gradle not found!"
             exit 1
           fi
+
+          PROJECT_DIR="$(dirname "$SETTINGS_FILE")"
 
           rsync -a --exclude='.github/' "$PROJECT_DIR"/ ./
 
@@ -53,14 +65,13 @@ jobs:
         with:
           gradle-version: '8.9'
 
+      - name: Set up Android SDK
+        uses: android-actions/setup-android@v3
+
       - name: Install Android SDK packages
-        env:
-          ANDROID_HOME: /usr/local/lib/android/sdk
         run: |
-          echo "ANDROID_HOME=$ANDROID_HOME" >> "$GITHUB_ENV"
-          yes | "$ANDROID_HOME/cmdline-tools/latest/bin/sdkmanager" --licenses || true
-          "$ANDROID_HOME/cmdline-tools/latest/bin/sdkmanager" \
-            "platform-tools" \
+          yes | sdkmanager --licenses || true
+          sdkmanager "platform-tools" \
             "platforms;android-35" \
             "build-tools;35.0.0"
 
