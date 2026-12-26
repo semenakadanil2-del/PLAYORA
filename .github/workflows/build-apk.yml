@@ -1,4 +1,3 @@
-
 name: Build PLAYORA APK
 
 on:
@@ -22,16 +21,16 @@ jobs:
         id: archive
         shell: bash
         run: |
-          ZIP_FILE="$(find . -type f -iname '*MERGED*.zip' -not -path './.git/*' -print -quit)"
+          ZIP_FILE="$(find . -type f -iname '*MERGED*.zip' \
+            -not -path './.git/*' -print -quit)"
 
           if [ -z "$ZIP_FILE" ]; then
-            echo "PLAYORA merged ZIP not found!"
-            echo "ZIP files in repository:"
+            echo "PLAYORA ZIP not found!"
             find . -type f -iname '*.zip'
             exit 1
           fi
 
-          echo "Found archive: $ZIP_FILE"
+          echo "Found: $ZIP_FILE"
           echo "zip_file=$ZIP_FILE" >> "$GITHUB_OUTPUT"
 
       - name: Extract PLAYORA project
@@ -46,12 +45,11 @@ jobs:
             -type f -name settings.gradle -print -quit)"
 
           if [ -z "$SETTINGS_FILE" ]; then
-            echo "Android settings.gradle not found!"
+            echo "settings.gradle not found!"
             exit 1
           fi
 
           PROJECT_DIR="$(dirname "$SETTINGS_FILE")"
-
           rsync -a --exclude='.github/' "$PROJECT_DIR"/ ./
 
       - name: Set up Java 17
@@ -60,20 +58,20 @@ jobs:
           distribution: temurin
           java-version: '17'
 
+      - name: Set up Android SDK
+        uses: android-actions/setup-android@v4
+        with:
+          packages: platform-tools
+
+      - name: Install Android SDK packages
+        run: |
+          sdkmanager "platforms;android-35" \
+            "build-tools;35.0.0"
+
       - name: Set up Gradle
         uses: gradle/actions/setup-gradle@v4
         with:
           gradle-version: '8.9'
-
-      - name: Set up Android SDK
-        uses: android-actions/setup-android@v3
-
-      - name: Install Android SDK packages
-        run: |
-          yes | sdkmanager --licenses || true
-          sdkmanager "platform-tools" \
-            "platforms;android-35" \
-            "build-tools;35.0.0"
 
       - name: Build PLAYORA APK
         run: gradle --no-daemon assembleDebug
