@@ -10,9 +10,13 @@ jobs:
   build:
     runs-on: ubuntu-latest
 
+    env:
+      ANDROID_HOME: /usr/local/lib/android/sdk
+      ANDROID_SDK_ROOT: /usr/local/lib/android/sdk
+
     steps:
       - name: Checkout
-        uses: actions/checkout@v5
+        uses: actions/checkout@v6
 
       - name: Set up Java 17
         uses: actions/setup-java@v5
@@ -20,52 +24,81 @@ jobs:
           distribution: temurin
           java-version: '17'
 
-      - name: Install Android SDK packages
+      - name: Install Android SDK
+        shell: bash
         run: |
-          echo "ANDROID_HOME=/usr/local/lib/android/sdk" >> "$GITHUB_ENV"
+          SDKMANAGER=$(find "$ANDROID_HOME/cmdline-tools" \
+            -type f -name sdkmanager | head -n 1)
 
-          SDK="$ANDROID_HOME/cmdline-tools/latest/bin/sdkmanager"
+          if [ -z "$SDKMANAGER" ]; then
+            echo "sdkmanager not found!"
+            exit 1
+          fi
 
-          yes | "$SDK" --licenses || true
+          yes | "$SDKMANAGER" \
+            --sdk_root="$ANDROID_HOME" --licenses || true
 
-          "$SDK" \
+          "$SDKMANAGER" --sdk_root="$ANDROID_HOME" \
             "platform-tools" \
             "platforms;android-35" \
             "build-tools;35.0.0"
 
       - name: Set up Gradle
-        uses: gradle/actions/setup-gradle@v4
+        uses: gradle/actions/setup-gradle@v6
         with:
           gradle-version: '8.9'
 
-      - name: Find and extract PLAYORA
+      - name: Find PLAYORA ZIP
+        shell: bash
         run: |
-          ZIP=$(find . -maxdepth 5 -type f \
+          ZIP=$(find . -maxdepth 4 -type f \
             -iname 'PLAYORA_v1.10.0_BETA*.zip' \
             -print -quit)
 
           if [ -z "$ZIP" ]; then
-            echo "PLAYORA ZIP not found!"
+            echo "PLAYORA BETA ZIP not found!"
             exit 1
           fi
 
-          mkdir -p "$RUNNER_TEMP/playora_src"
-          unzip -q "$ZIP" -d "$RUNNER_TEMP/playora_src"
+          echo "PLAYORA_ZIP=$ZIP" >> "$GITHUB_ENV"
 
-          test -f "$RUNNER_TEMP/playora_src/PLAYORA_Android_Project/app/build.gradle"
-
-      - name: Update version
-        working-directory: ${{ runner.temp }}/playora_src/PLAYORA_Android_Project
+      - name: Extract PLAYORA
+        shell: bash
         run: |
-          sed -i -E "s/versionCode [0-9]+/versionCode 10/" app/build.gradle
-          sed -i -E "s/versionName '[^']*'/versionName '1.10.0'/" app/build.gradle
+          mkdir -p "$RUNNER_TEMP/playora_src"
+          unzip -q "$PLAYORA_ZIP" \
+            -d "$RUNNER_TEMP/playora_src"
+
+          PROJECT="$RUNNER_TEMP/playora_src/PLAYORA_Android_Project"
+
+          if [ ! -f "$PROJECT/app/build.gradle" ]; then
+            echo "Android project not found!"
+            exit 1
+          fi
+
+          echo "PROJECT_DIR=$PROJECT" >> "$GITHUB_ENV"
+
+      - name: Update PLAYORA version
+        shell: bash
+        run: |
+          cd "$PROJECT_DIR"
+
+          sed -i -E \
+            "s/versionCode [0-9]+/versionCode 10/" \
+            app/build.gradle
+
+          sed -i -E \
+            "s/versionName '[^']*'/versionName '1.10.0'/" \
+            app/build.gradle
 
       - name: Build APK
-        working-directory: ${{ runner.temp }}/playora_src/PLAYORA_Android_Project
-        run: gradle --no-daemon assembleDebug
+        shell: bash
+        run: |
+          cd "$PROJECT_DIR"
+          gradle --no-daemon assembleDebug
 
-      - name: Upload APK
-        uses: actions/upload-artifact@v4
+      - name: Upload PLAYORA APK
+        uses: actions/upload-artifact@v7
         with:
           name: PLAYORA-BETA-1.10.0-APK
           path: ${{ runner.temp }}/playora_src/PLAYORA_Android_Project/app/build/outputs/apk/debug/app-debug.apk
